@@ -1,4 +1,4 @@
-# DeepInterview agent — production image (WP-12).
+# Interview IQ agent — production image (WP-12).
 #
 # One image, two run modes:
 #

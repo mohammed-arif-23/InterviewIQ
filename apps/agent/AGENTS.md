@@ -1,4 +1,4 @@
-# DeepInterview Live Agent (WP-5)
+# Interview IQ Live Agent (WP-5)
 
 Currently a shell that mirrors `packages/shared` as Pydantic v2 in
 `src/deepinterview_agent/shared_models.py`. The contracts here are field-identical

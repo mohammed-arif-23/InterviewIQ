@@ -1,10 +1,10 @@
 # Architecture
 
-A concise tour of how DeepInterview is put together. The build is organized as
+A concise tour of how Interview IQ is put together. The build is organized as
 13 work packages (WP-0…WP-13); their current status and scope are tracked in the
 GitHub issues.
 
-DeepInterview is a voice-first AI mock-interview platform: it reads a
+Interview IQ is a voice-first AI mock-interview platform: it reads a
 candidate's CV + a job description, researches the target company, runs an
 adaptive real-time voice interview with a stylized avatar, scores it, then
 routes the user into a study coach that teaches weak areas — a closed

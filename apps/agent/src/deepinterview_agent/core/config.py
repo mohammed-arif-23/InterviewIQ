@@ -233,7 +233,7 @@ class Settings(BaseSettings):
     # --- tracing (WP-12: local JSONL + optional Langfuse) ---------------------
     # Local trace files are the default "easy tracking" tool: every prep/score/
     # live run appends spans to TRACE_DIR/<trace_id>.jsonl, readable offline via
-    # `deepinterview traces` (CLI) and GET /api/traces. No extra deps, never
+    # `interview-iq traces` (CLI) and GET /api/traces. No extra deps, never
     # raises. Set TRACE_ENABLED=0 to disable (the test suite does this).
     trace_enabled: bool = True
     trace_dir: str = ".deepinterview/traces"

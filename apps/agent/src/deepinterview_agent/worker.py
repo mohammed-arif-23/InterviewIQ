@@ -1,4 +1,4 @@
-"""LiveKit Agents worker entrypoint for the DeepInterview live voice loop (WP-5).
+"""LiveKit Agents worker entrypoint for the Interview IQ live voice loop (WP-5).
 
 REQUIRES the optional ``livekit`` extra and live keys to RUN:
 
@@ -115,7 +115,7 @@ def wire_transcript_capture(
         text = getattr(item, "text_content", None)
         if role in ("user", "assistant") and text:
             # Land every committed turn in the live trace too (role + size only,
-            # never the verbatim text), so `deepinterview traces show` replays
+            # never the verbatim text), so `interview-iq traces show` replays
             # the interview's shape. No-op when tracing is disabled or when no
             # live trace is open (e.g. the study-coach session).
             add_event("turn", {"role": role, "chars": len(text)})
@@ -724,7 +724,7 @@ async def entrypoint(ctx: JobContext) -> None:
     lang_mode = interview_ctx.plan.language_mode
 
     # Trace the live session: turn events (wire_transcript_capture, below) land
-    # here so `deepinterview traces show` / GET /api/traces/{id} replay the
+    # here so `interview-iq traces show` / GET /api/traces/{id} replay the
     # interview's shape. The trace spans the whole job — opened here, closed in
     # the shutdown callback the SDK always runs at job end. No-op when disabled.
     _live_trace = start_trace(

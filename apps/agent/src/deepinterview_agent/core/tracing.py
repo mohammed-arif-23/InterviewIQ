@@ -5,7 +5,7 @@ Two sinks, both best-effort and never raising:
 - **Local JSONL (default ON):** every :func:`start_trace` writes
   ``<trace_dir>/<trace_id>.jsonl`` — one JSON object per line
   (``trace_start`` / ``span_start`` / ``span_end`` / ``event`` / ``llm_call`` /
-  ``trace_end``). Readable offline via the ``deepinterview traces`` CLI and
+  ``trace_end``). Readable offline via the ``interview-iq traces`` CLI and
   ``GET /api/traces``. No extra dependencies.
 - **Langfuse (opt-in):** when ``LANGFUSE_*`` keys are set and the
   ``observability`` extra is installed, spans are additionally emitted as

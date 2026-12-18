@@ -1,4 +1,4 @@
-# DeepInterview web (Next.js 15, App Router) — production image (WP-12).
+# Interview IQ web (Next.js 15, App Router) — production image (WP-12).
 #
 # Multi-stage, Next.js *standalone* output (see apps/web/next.config.ts:
 # `output: 'standalone'`). The final image is a slim `node server.js` with no

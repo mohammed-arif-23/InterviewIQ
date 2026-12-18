@@ -43,7 +43,7 @@ question-bank content policy in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## How to contribute a pack
 
-0. **Pre-flight locally**: `pnpm deepinterview avatars verify <your files>`
+0. **Pre-flight locally**: `pnpm interview-iq avatars verify <your files>`
    checks the technical contract (container, magic bytes, size budget) and
    prints each file's SHA-256 to paste into the PR.
 1. **Open a PR** with the persona entry (or a new persona following the
@@ -76,7 +76,7 @@ maintainer-mutable; the in-repo hash is what makes tampering detectable).
 Self-hosters fetch assets with one command:
 
 ```bash
-pnpm deepinterview avatars pull   # downloads + SHA-256-verifies into apps/web/public/avatars/
+pnpm interview-iq avatars pull   # downloads + SHA-256-verifies into apps/web/public/avatars/
 ```
 
 After a pull the app serves avatars locally with **zero runtime dependency on

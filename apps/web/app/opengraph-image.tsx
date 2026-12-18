@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "DeepInterview — Practice the interview out loud";
+export const alt = "Interview IQ — Practice the interview out loud";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -24,7 +24,7 @@ export default function OpengraphImage() {
           fontSize: 26,
           letterSpacing: "0.16em",
           textTransform: "uppercase",
-          color: "#4338CA",
+          color: "#214d40",
           fontFamily: "monospace",
           marginBottom: 28,
         }}
@@ -40,7 +40,7 @@ export default function OpengraphImage() {
           letterSpacing: "-0.02em",
         }}
       >
-        DeepInterview
+        Interview IQ
       </div>
       <div
         style={{

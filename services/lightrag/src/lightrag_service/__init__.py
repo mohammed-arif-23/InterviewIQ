@@ -1,4 +1,4 @@
-"""DeepInterview knowledge sidecar (WP-8).
+"""Interview IQ knowledge sidecar (WP-8).
 
 A standalone FastAPI service (Docker, :9621) that powers the Prep Coach. It keeps
 one RAG store per ``user_id`` and exposes ``POST /kb/ingest`` and ``POST /kb/query``.

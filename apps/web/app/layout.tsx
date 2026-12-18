@@ -26,26 +26,26 @@ const jetbrains = JetBrains_Mono({
 
 export const metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://deepinterview.ai",
+    process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000"),
   ),
   title: {
-    default: "DeepInterview — Practice the interview out loud",
-    template: "%s · DeepInterview",
+    default: "Interview IQ — Practice the interview out loud",
+    template: "%s · Interview IQ",
   },
   description:
-    "Open-source, voice-first AI mock interviews. DeepInterview reads your CV and the job, researches the company, runs an adaptive voice interview, then shows you exactly what to fix. English-first, 10+ languages.",
-  applicationName: "DeepInterview",
+    "Open-source, voice-first AI mock interviews. Interview IQ reads your CV and the job, researches the company, runs an adaptive voice interview, then shows you exactly what to fix. English-first, 10+ languages.",
+  applicationName: "Interview IQ",
   openGraph: {
-    title: "DeepInterview — Practice the interview out loud",
+    title: "Interview IQ — Practice the interview out loud",
     description:
       "Open-source, voice-first AI mock interviews — practice out loud, then pass the real one.",
     url: "/",
-    siteName: "DeepInterview",
+    siteName: "Interview IQ",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "DeepInterview — Practice the interview out loud",
+    title: "Interview IQ — Practice the interview out loud",
     description:
       "Open-source, voice-first AI mock interviews — practice out loud, then pass the real one.",
   },

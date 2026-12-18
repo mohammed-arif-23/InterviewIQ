@@ -393,7 +393,7 @@ function nextSteps(values: Values): string {
   }
   lines.push(
     "",
-    "Re-run `deepinterview init` anytime — existing values are offered as defaults.",
+    "Re-run `interview-iq init` anytime — existing values are offered as defaults.",
   );
   return lines.join("\n");
 }
@@ -421,7 +421,7 @@ function runNonInteractive(
     copyFileSync(example, target);
     console.log(
       `✓ Wrote ${target} from .env.example (non-interactive). Fill in keys, or ` +
-        "run `deepinterview init` in a terminal for the guided wizard.",
+        "run `interview-iq init` in a terminal for the guided wizard.",
     );
   } else {
     console.log(`✓ Kept ${target} (sync source — your keys are preserved)`);
@@ -476,7 +476,7 @@ export async function runInit(args: string[]): Promise<void> {
     ? parseEnv(readFileSync(target, "utf8"))
     : {};
 
-  intro("DeepInterview setup");
+  intro("Interview IQ setup");
   if (Object.keys(existing).length > 0) {
     log.info(
       "Found an existing .env — current values are offered as defaults.",

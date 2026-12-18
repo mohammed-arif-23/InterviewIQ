@@ -9,7 +9,7 @@
 
 ## Checklist
 
-- [ ] `pnpm deepinterview skills lint` passes with no errors
+- [ ] `pnpm interview-iq skills lint` passes with no errors
 - [ ] `role` is a kebab-case slug; `status: draft`; `id` is `{company}-{role}-{level}`
 - [ ] Body has **Round structure / Question bank / Signals / Pitfalls**
 - [ ] Questions are original and generalized — recollection-based, no verbatim

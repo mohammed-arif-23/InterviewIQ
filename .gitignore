@@ -45,6 +45,6 @@ supabase/.temp/
 # accepted packs are published as GitHub Release artifacts + CDN.
 apps/web/public/avatars/
 
-# Local trace store (WP-12): `deepinterview traces` reads this; per-run JSONL,
+# Local trace store (WP-12): `interview-iq traces` reads this; per-run JSONL,
 # machine-local and never committed. Override location with TRACE_DIR.
 .deepinterview/

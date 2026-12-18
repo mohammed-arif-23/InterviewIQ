@@ -1,14 +1,14 @@
 /**
- * `deepinterview traces` — easy tracking of agent work from the terminal.
+ * `interview-iq traces` — easy tracking of agent work from the terminal.
  *
  * Reads the local JSONL trace store written by the agent
  * (`apps/agent/src/deepinterview_agent/core/tracing.py`, default
  * `.deepinterview/traces/<trace_id>.jsonl`; override with TRACE_DIR):
  *
- *   deepinterview traces [list] [--limit N] [--session ID] [--dir PATH] [--json]
- *   deepinterview traces show <trace-id> [--dir PATH] [--json]
- *   deepinterview traces tail [--limit N]      (alias for list, newest first)
- *   deepinterview traces open <trace-id>       (local path + Langfuse hint)
+ *   interview-iq traces [list] [--limit N] [--session ID] [--dir PATH] [--json]
+ *   interview-iq traces show <trace-id> [--dir PATH] [--json]
+ *   interview-iq traces tail [--limit N]      (alias for list, newest first)
+ *   interview-iq traces open <trace-id>       (local path + Langfuse hint)
  *
  * Exit 1 on unknown trace / unreadable dir so the command is script-friendly.
  */
@@ -89,14 +89,14 @@ async function runList(args: string[], dir: string): Promise<void> {
   }
   console.log(formatSummaryTable(summaries));
   console.log(
-    `\n${summaries.length} trace(s) — \`deepinterview traces show <trace-id>\` for detail.`,
+    `\n${summaries.length} trace(s) — \`interview-iq traces show <trace-id>\` for detail.`,
   );
 }
 
 async function runShow(args: string[], dir: string): Promise<void> {
   const id = args[0];
   if (!id) {
-    fail("Usage: deepinterview traces show <trace-id> [--dir PATH] [--json]");
+    fail("Usage: interview-iq traces show <trace-id> [--dir PATH] [--json]");
     return;
   }
   if (id.includes("/") || id.startsWith(".")) {
@@ -120,7 +120,7 @@ async function runShow(args: string[], dir: string): Promise<void> {
 async function runOpen(args: string[], dir: string): Promise<void> {
   const id = args[0];
   if (!id) {
-    fail("Usage: deepinterview traces open <trace-id>");
+    fail("Usage: interview-iq traces open <trace-id>");
     return;
   }
   console.log(`Local:  ${join(dir, `${id}.jsonl`)}`);
@@ -161,7 +161,7 @@ export async function runTraces(args: string[]): Promise<void> {
         break;
       }
       console.error(
-        "Usage: deepinterview traces [list|show <id>|tail|open <id>] [--dir PATH] [--json]",
+        "Usage: interview-iq traces [list|show <id>|tail|open <id>] [--dir PATH] [--json]",
       );
       process.exitCode = 1;
   }

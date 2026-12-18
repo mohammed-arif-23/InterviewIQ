@@ -1,8 +1,8 @@
-# Contributing to DeepInterview
+# Contributing to Interview IQ
 
 Thanks for helping build an open, multilingual, voice-first interview coach. This guide gets you from a clean clone to a green test run, explains how the monorepo is organized, and describes the conventions we hold PRs to.
 
-DeepInterview is an **early open build**. The most valuable contributions right now are **language packs**, **provider adapters**, and **accessibility** — see [`docs/GOOD_FIRST_ISSUES.md`](docs/GOOD_FIRST_ISSUES.md).
+Interview IQ is an **early open build**. The most valuable contributions right now are **language packs**, **provider adapters**, and **accessibility** — see [`docs/GOOD_FIRST_ISSUES.md`](docs/GOOD_FIRST_ISSUES.md).
 
 ---
 
@@ -18,7 +18,7 @@ DeepInterview is an **early open build**. The most valuable contributions right 
 **The 60-second offline setup (no API keys required)**
 
 ```bash
-git clone https://github.com/ngoanpv/DeepInterview.git
+git clone https://github.com/mohammed-arif-23/InterviewIQ.git
 cd deepinterview
 
 pnpm install      # JS/TS workspace (apps/web, packages/shared, cli)
@@ -36,7 +36,7 @@ uv --directory apps/agent run pytest    # agent tests (prep/live/post, mock adap
 Scaffold your env file (copies `.env.example` → `.env`; fill keys in by hand for now):
 
 ```bash
-pnpm deepinterview init        # requires `pnpm build` first (cli builds to cli/dist/)
+pnpm interview-iq init        # requires `pnpm build` first (cli builds to cli/dist/)
 ```
 
 ### Running offline (the mock-first rule)
@@ -130,7 +130,7 @@ shapes real interviews. Model yours on the committed `generic-*.md` packs.
 
 ```bash
 pnpm build                      # once, to build the CLI
-pnpm deepinterview skills lint  # schema + convention checks on skills/
+pnpm interview-iq skills lint  # schema + convention checks on skills/
 ```
 
 **Content policy (hard requirement).** Packs must be **recollection-based,
@@ -159,8 +159,8 @@ rejected — provenance ("based on my onsite in 2026-06") helps us say yes.
 
 ## 8. Getting help
 
-- 🗣️ [GitHub Discussions](https://github.com/ngoanpv/DeepInterview/discussions) for questions and design chat.
-- 🐛 [Issues](https://github.com/ngoanpv/DeepInterview/issues) for bugs/features (use the templates).
+- 🗣️ [GitHub Discussions](https://github.com/mohammed-arif-23/InterviewIQ/discussions) for questions and design chat.
+- 🐛 [Issues](https://github.com/mohammed-arif-23/InterviewIQ/issues) for bugs/features (use the templates).
 - 📜 Be kind — we follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Welcome aboard. 🌍

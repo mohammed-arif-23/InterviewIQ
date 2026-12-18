@@ -1,4 +1,4 @@
-# Deploying DeepInterview
+# Deploying Interview IQ
 
 > WP-12 (DevOps / deploy / observability). Implements handoff **§11 (deploy /
 > regions / observability)** and the **§12** cost-optimization notes. Goal:
@@ -145,8 +145,8 @@ gitignored) — no keys, no extra install:
 - **Agent work → local traces + CLI.** Every prep/score/live/coach run opens a
   trace (`prep` / `score` / `live` / `coach` + `session_id`); prep nodes,
   scoring stages, and every LLM call (mock included) become timed spans.
-  Inspect with `deepinterview traces list`, replay with
-  `deepinterview traces show <trace-id> [--json]`, or serve over HTTP via
+  Inspect with `interview-iq traces list`, replay with
+  `interview-iq traces show <trace-id> [--json]`, or serve over HTTP via
   `GET /api/traces[?session_id=&limit=]` and `GET /api/traces/{id}`.
   `TRACE_ENABLED=0` disables even local tracing (the test suite sets this);
   `TRACE_INCLUDE_PROMPTS=1` additionally stores short prompt previews

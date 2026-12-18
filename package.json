@@ -1,5 +1,5 @@
 {
-  "name": "deepinterview",
+  "name": "interview-iq",
   "version": "0.3.0",
   "private": true,
   "description": "Open-source (Apache-2.0), voice-first AI mock-interview platform. English-first, multilingual.",
@@ -16,6 +16,7 @@
     "dev": "turbo run dev",
     "lint": "prettier --check \"apps/**/*.{ts,tsx}\" \"cli/src/**/*.ts\" \"packages/shared/src/**/*.ts\" \"packages/shared/scripts/**/*.mts\" \"packages/shared/test/**/*.ts\" && pnpm --filter @deepinterview/agent run lint",
     "format": "prettier --write \"apps/**/*.{ts,tsx}\" \"cli/src/**/*.ts\" \"packages/shared/src/**/*.ts\" \"packages/shared/scripts/**/*.mts\" \"packages/shared/test/**/*.ts\"",
+    "interview-iq": "node cli/dist/index.js",
     "deepinterview": "node cli/dist/index.js"
   },
   "devDependencies": {

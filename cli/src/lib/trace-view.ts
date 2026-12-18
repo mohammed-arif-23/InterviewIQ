@@ -1,5 +1,5 @@
 /**
- * Pure trace-view helpers for `deepinterview traces`.
+ * Pure trace-view helpers for `interview-iq traces`.
  *
  * Mirrors the event shapes written by
  * `apps/agent/src/deepinterview_agent/core/tracing.py` (one JSON object per

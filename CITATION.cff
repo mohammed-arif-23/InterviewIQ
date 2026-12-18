@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "If you use DeepInterview, please cite it as below."
-title: DeepInterview
+message: "If you use Interview IQ, please cite it as below."
+title: Interview IQ
 abstract: >-
   Open-source (Apache-2.0), voice-first AI mock-interview platform. It reads a CV and
   job description, researches the target company, runs an adaptive real-time voice
@@ -8,7 +8,7 @@ abstract: >-
   English-first, multilingual.
 type: software
 license: Apache-2.0
-repository-code: "https://github.com/ngoanpv/DeepInterview"
+repository-code: "https://github.com/mohammed-arif-23/InterviewIQ"
 authors:
   - name: "The DeepInterview contributors"
 version: 0.3.0
