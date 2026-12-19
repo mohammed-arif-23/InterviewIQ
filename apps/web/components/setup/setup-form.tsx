@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { UploadCloud, FileText, X } from "lucide-react";
 import {
   LANGUAGES,
@@ -47,6 +47,8 @@ type Step = { key: string; label: string };
 // block obviously-empty / garbage-short submits with a helpful nudge.
 const MIN_JD_CHARS = 40;
 const MIN_CV_CHARS = 30;
+// Persist pasted resume text locally so returning users only paste a new JD.
+const SAVED_CV_KEY = "interviewiq.saved_cv";
 // Max CV file size. Matches the /api/upload ceiling; also keeps the no-R2
 // data-URL fallback (base64 is ~+33%) under the Next server-action body limit.
 const MAX_CV_BYTES = 10 * 1024 * 1024;
@@ -85,6 +87,7 @@ export function SetupForm({ r2Configured }: { r2Configured: boolean }) {
 
   const [file, setFile] = useState<File | null>(null);
   const [cvText, setCvText] = useState("");
+  const [cvSaved, setCvSaved] = useState(false);
   const [jdText, setJdText] = useState("");
   const [company, setCompany] = useState("");
   const [primary, setPrimary] = useState<Language>("en");
@@ -100,6 +103,44 @@ export function SetupForm({ r2Configured }: { r2Configured: boolean }) {
   // submit button is disabled while invalid, so it never fires onSubmit.
   const [cvTouched, setCvTouched] = useState(false);
   const [jdTouched, setJdTouched] = useState(false);
+
+  // Restore saved resume text on mount (client-only).
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(SAVED_CV_KEY);
+      if (saved && saved.trim().length > 0) {
+        setCvText((prev) => (prev.trim().length > 0 ? prev : saved));
+        setCvSaved(true);
+      }
+    } catch {
+      // Ignore storage errors (private mode, quota).
+    }
+  }, []);
+
+  function updateCvText(value: string) {
+    setCvText(value);
+    try {
+      if (value.trim().length > 0) {
+        window.localStorage.setItem(SAVED_CV_KEY, value);
+        setCvSaved(true);
+      } else {
+        window.localStorage.removeItem(SAVED_CV_KEY);
+        setCvSaved(false);
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
+  function clearSavedCv() {
+    setCvText("");
+    setCvSaved(false);
+    try {
+      window.localStorage.removeItem(SAVED_CV_KEY);
+    } catch {
+      // Ignore storage errors.
+    }
+  }
 
   // --- Client-side input validation (friendly; backend is the real guard) ---
   // CV is satisfied by a chosen file (length unknown synchronously) OR pasted
@@ -409,13 +450,29 @@ export function SetupForm({ r2Configured }: { r2Configured: boolean }) {
           </div>
 
           <div>
-            <Label htmlFor="cvText">{t(messages, "setup.cvPasteLabel")}</Label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <Label htmlFor="cvText" className="mb-0">
+                {t(messages, "setup.cvPasteLabel")}
+              </Label>
+              {cvSaved && (
+                <div className="flex items-center gap-2 text-[12px] text-muted">
+                  <span>Saved for next time</span>
+                  <button
+                    type="button"
+                    onClick={clearSavedCv}
+                    className="underline underline-offset-2 transition-colors hover:text-ink"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
+            </div>
             <Textarea
               id="cvText"
               rows={5}
               placeholder={t(messages, "setup.cvPasteHint")}
               value={cvText}
-              onChange={(e) => setCvText(e.target.value)}
+              onChange={(e) => updateCvText(e.target.value)}
               onBlur={() => setCvTouched(true)}
               aria-invalid={cvTouched && Boolean(cvError)}
             />

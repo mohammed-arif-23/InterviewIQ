@@ -48,6 +48,7 @@ import {
 import "@livekit/components-styles";
 
 import type { Persona } from "@/lib/personas";
+import type { SessionView } from "@/lib/session";
 import { cn } from "@/lib/cn";
 import { useMessages } from "@/lib/i18n/client";
 import { t, type Dictionary } from "@/lib/i18n";
@@ -94,6 +95,11 @@ export interface LiveRoomProps {
    * the LiveKit env. Defaults to `unconfigured`.
    */
   previewReason?: "unconfigured" | "ended";
+  /**
+   * When LiveKit is unconfigured and the session's QuestionPlan is ready, we
+   * run an interactive text-based interview using this initial SessionView.
+   */
+  initialSession?: SessionView | null;
 }
 
 /**
@@ -449,6 +455,249 @@ function LiveSession({
 }
 
 /* ------------------------------------------------------------------ */
+/* TEXT INTERVIEW session — zero LiveKit hooks; full Q&A + scoring.     */
+/* ------------------------------------------------------------------ */
+
+function pickLocalizedText(
+  map: Record<string, string>,
+  primary: string,
+): string {
+  return map[primary] ?? map.en ?? Object.values(map)[0] ?? "";
+}
+
+function TextInterviewSession({
+  persona,
+  sessionId,
+  initialSession,
+}: {
+  persona: Persona;
+  sessionId: string;
+  initialSession: SessionView;
+}) {
+  const router = useRouter();
+  const context = initialSession.context!;
+  const questions = context.plan.questions;
+  const primaryLang = "en";
+
+  const [turns, setTurns] = React.useState<Turn[]>(() => {
+    const answeredIds = new Set(
+      (context.answers ?? []).map((a) => a.question_id),
+    );
+    const seed: Turn[] = [];
+    for (const q of questions) {
+      if (answeredIds.has(q.id)) {
+        const ans = context.answers.find((a) => a.question_id === q.id);
+        seed.push({
+          id: `q-${q.id}`,
+          role: "interviewer",
+          text: pickLocalizedText(q.text, primaryLang),
+        });
+        if (ans) {
+          seed.push({
+            id: `a-${q.id}`,
+            role: "candidate",
+            text: ans.transcript,
+          });
+        }
+      } else {
+        seed.push({
+          id: `q-${q.id}`,
+          role: "interviewer",
+          text: pickLocalizedText(q.text, primaryLang),
+        });
+        break;
+      }
+    }
+    return seed;
+  });
+
+  const [currentIdx, setCurrentIdx] = React.useState<number>(() => {
+    const answeredIds = new Set(
+      (context.answers ?? []).map((a) => a.question_id),
+    );
+    const firstOpen = questions.findIndex((q) => !answeredIds.has(q.id));
+    return firstOpen === -1 ? questions.length : firstOpen;
+  });
+
+  const [sending, setSending] = React.useState(false);
+  const [finishing, setFinishing] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const questionStartedAtRef = React.useRef<string>(new Date().toISOString());
+
+  const done = currentIdx >= questions.length;
+  const currentQuestion = !done ? questions[currentIdx] : null;
+
+  async function sendText(text: string) {
+    if (!currentQuestion || sending || finishing) return;
+    setError(null);
+    setSending(true);
+
+    const candidateTurn: Turn = {
+      id: `a-${currentQuestion.id}-${Date.now()}`,
+      role: "candidate",
+      text,
+    };
+    setTurns((prev) => [...prev, candidateTurn]);
+
+    try {
+      const res = await fetch(
+        `/api/interview/${encodeURIComponent(sessionId)}/answer`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            question_id: currentQuestion.id,
+            answer: text,
+            started_at: questionStartedAtRef.current,
+          }),
+        },
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        reply?: string;
+        next_question?: {
+          id: string;
+          text: Record<string, string>;
+        } | null;
+        done?: boolean;
+        error?: string;
+        detail?: string;
+      };
+      if (!res.ok) {
+        throw new Error(
+          data.detail || data.error || "Could not submit your answer.",
+        );
+      }
+
+      const nextTurns: Turn[] = [];
+      if (data.reply) {
+        nextTurns.push({
+          id: `r-${currentQuestion.id}-${Date.now()}`,
+          role: "interviewer",
+          text: data.reply,
+        });
+      }
+      if (data.next_question) {
+        nextTurns.push({
+          id: `q-${data.next_question.id}`,
+          role: "interviewer",
+          text: pickLocalizedText(data.next_question.text, primaryLang),
+        });
+        questionStartedAtRef.current = new Date().toISOString();
+      }
+      if (nextTurns.length > 0) {
+        setTurns((prev) => [...prev, ...nextTurns]);
+      }
+      setCurrentIdx((idx) => (data.done ? questions.length : idx + 1));
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not submit your answer.",
+      );
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function finishInterview() {
+    if (finishing) return;
+    setError(null);
+    setFinishing(true);
+    try {
+      const res = await fetch(
+        `/api/interview/${encodeURIComponent(sessionId)}/finish`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            transcript: turns.map((turn) => ({
+              role: turn.role,
+              text: turn.text,
+            })),
+          }),
+        },
+      );
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as {
+          detail?: string;
+          error?: string;
+        };
+        throw new Error(
+          data.detail || data.error || "Could not finish the interview.",
+        );
+      }
+      router.push(`/report/${encodeURIComponent(sessionId)}`);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not finish the interview.",
+      );
+      setFinishing(false);
+    }
+  }
+
+  const progressLabel = done
+    ? `All ${questions.length} questions answered`
+    : `Question ${currentIdx + 1} of ${questions.length} · ${currentQuestion?.section ?? "interview"}`;
+
+  return (
+    <Scaffold
+      persona={persona}
+      stage={<StagePreview persona={persona} />}
+      transcript={<TranscriptPanel turns={turns} className="h-full" />}
+      timer={<SessionTimer running={!done && !finishing} />}
+      controls={
+        <div className="flex flex-col items-center gap-2">
+          <span className="font-mono text-[11px] tracking-[0.06em] text-muted">
+            {sending ? "Thinking…" : progressLabel}
+          </span>
+          <ControlBar
+            micEnabled={false}
+            onToggleMute={() => {}}
+            onEnd={() => void finishInterview()}
+            ending={finishing}
+          />
+        </div>
+      }
+      textFallback={
+        <TextFallback
+          onSend={(text) => void sendText(text)}
+          disabled={done || sending || finishing}
+        />
+      }
+      notice={
+        error ? (
+          <ErrorNotice title="Could not continue" message={error} />
+        ) : done ? (
+          <div className="mx-auto mt-6 flex w-full max-w-xl flex-col items-center gap-3 rounded-card border border-accent/40 bg-paper/80 px-4 py-4 text-center backdrop-blur-sm">
+            <p className="text-[13px] font-medium text-ink">
+              Interview complete
+            </p>
+            <p className="text-[13px] text-ink-soft">
+              Generate your scorecard to review rubric feedback and model
+              answers.
+            </p>
+            <button
+              type="button"
+              onClick={() => void finishInterview()}
+              disabled={finishing}
+              className="rounded-full border border-accent bg-accent px-5 py-2 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              {finishing ? "Starting report…" : "Generate scorecard"}
+            </button>
+          </div>
+        ) : (
+          <div
+            className="mx-auto mt-6 max-w-xl rounded-card border border-line bg-paper/70 px-4 py-3 text-center text-[13px] text-muted backdrop-blur-sm"
+            role="status"
+          >
+            Text interview mode — type your answers below. Click End anytime to
+            generate your scorecard.
+          </div>
+        )
+      }
+    />
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* PREVIEW session — zero LiveKit hooks; static sample data offline.    */
 /* ------------------------------------------------------------------ */
 
@@ -598,6 +847,7 @@ export function LiveRoom({
   token,
   url,
   previewReason = "unconfigured",
+  initialSession = null,
 }: LiveRoomProps) {
   const router = useRouter();
   const messages = useMessages();
@@ -659,8 +909,21 @@ export function LiveRoom({
 
   const canConnect = Boolean(token && url);
 
-  // Offline / not-connected: the build + no-keys path. Renders fully.
+  // Offline / no LiveKit: if the session has a real QuestionPlan ready, run the
+  // interactive text interview right here; otherwise render the preview shell.
   if (!canConnect) {
+    if (
+      previewReason !== "ended" &&
+      initialSession?.context?.plan?.questions?.length
+    ) {
+      return (
+        <TextInterviewSession
+          persona={persona}
+          sessionId={sessionId}
+          initialSession={initialSession}
+        />
+      );
+    }
     return (
       <PreviewSession
         persona={persona}

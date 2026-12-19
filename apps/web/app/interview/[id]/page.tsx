@@ -80,9 +80,15 @@ export default async function InterviewPage({
 
   const persona = getPersona(personaId);
 
-  // Mint a token only when LiveKit is configured; otherwise preview mode.
+  // Mint a token only when LiveKit is configured; otherwise run the session in
+  // interactive text-interview mode (if the prep plan is ready) or preview mode.
   let token: string | null = null;
   let url: string | null = null;
+  let initialSession: SessionView | null = null;
+  let previewReason: "unconfigured" | "ended" = "unconfigured";
+
+  const JOINABLE = new Set(["prep", "ready"]);
+
   if (isLiveKitConfigured()) {
     // The session id IS the capability: verify it exists with the agent before
     // minting, and pin the LiveKit room to exactly the verified session id —
@@ -93,7 +99,6 @@ export default async function InterviewPage({
     // Only mint a publish-capable token for a session that is still joinable.
     // A shared report/prep link points at the same id; without this a finished
     // (or errored) session's link would still open a live mic into the room.
-    const JOINABLE = new Set(["prep", "ready"]);
     if (!JOINABLE.has(session.status)) {
       return (
         <LiveRoom
@@ -115,7 +120,25 @@ export default async function InterviewPage({
     });
     token = minted.token;
     url = minted.url;
+  } else {
+    const session = await loadSession(id);
+    if (session && session.session_id === id) {
+      if (!JOINABLE.has(session.status)) {
+        previewReason = "ended";
+      } else if (session.context?.plan?.questions?.length) {
+        initialSession = session;
+      }
+    }
   }
 
-  return <LiveRoom sessionId={id} persona={persona} token={token} url={url} />;
+  return (
+    <LiveRoom
+      sessionId={id}
+      persona={persona}
+      token={token}
+      url={url}
+      previewReason={previewReason}
+      initialSession={initialSession}
+    />
+  );
 }

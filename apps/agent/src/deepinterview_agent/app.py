@@ -13,6 +13,7 @@ from .api import kb as kb_api
 from .api import prep as prep_api
 from .api import score as score_api
 from .api import session as session_api
+from .api import text_interview as text_interview_api
 from .api import traces as traces_api
 from .api.auth import require_internal_secret
 from .core.config import get_settings
@@ -38,6 +39,7 @@ def create_app() -> FastAPI:
     guarded = [Depends(require_internal_secret)]
     app.include_router(prep_api.router, dependencies=guarded)
     app.include_router(score_api.router, dependencies=guarded)
+    app.include_router(text_interview_api.router, dependencies=guarded)
     app.include_router(coach_api.router, dependencies=guarded)
     app.include_router(kb_api.router, dependencies=guarded)
     app.include_router(session_api.router)
