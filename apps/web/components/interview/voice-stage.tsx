@@ -136,11 +136,15 @@ export function VoiceStage({ persona, className }: VoiceStageProps) {
   );
 }
 
-/** PREVIEW stage — no LiveKit hooks; static idle for the offline screen. */
-export function StagePreview({ persona, className }: VoiceStageProps) {
+/** PREVIEW stage — no LiveKit hooks; reflects local speaking/thinking state. */
+export function StagePreview({
+  persona,
+  className,
+  state = "idle",
+}: VoiceStageProps & { state?: AvatarState }) {
   return (
     <div className={cn("relative", className)}>
-      <AvatarStage persona={persona} state="idle" />
+      <AvatarStage persona={persona} state={state} />
     </div>
   );
 }

@@ -46,6 +46,12 @@ _ALLOWED_LIVE_STATUSES = {"no_answers", "error"}
 _TERMINAL_STATUSES = {"complete", "no_answers", "error", "rejected"}
 
 
+@router.get("/api/sessions")
+async def list_sessions(limit: int = 50) -> list[dict]:
+    safe_limit = max(1, min(limit, 100))
+    return await build_deps().repo.list_sessions(limit=safe_limit)
+
+
 @router.get("/api/session/{session_id}", response_model=SessionView)
 async def get_session(session_id: str) -> SessionView:
     view = await build_deps().repo.get_session_view(session_id)

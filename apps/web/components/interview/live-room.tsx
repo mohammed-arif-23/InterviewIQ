@@ -52,6 +52,7 @@ import type { SessionView } from "@/lib/session";
 import { cn } from "@/lib/cn";
 import { useMessages } from "@/lib/i18n/client";
 import { t, type Dictionary } from "@/lib/i18n";
+import { Volume2, VolumeX, RotateCcw } from "lucide-react";
 import { VoiceStage, StagePreview } from "@/components/interview/voice-stage";
 import {
   TranscriptPanel,
@@ -64,24 +65,6 @@ import { TextFallback } from "@/components/interview/text-fallback";
 // The text-stream topic livekit-agents' RoomIO registers its chat handler on
 // (TOPIC_CHAT in the Python SDK). Typed answers MUST go here to reach the agent.
 const AGENT_CHAT_TOPIC = "lk.chat";
-
-const SAMPLE_TURNS: Turn[] = [
-  {
-    id: "s1",
-    role: "interviewer",
-    text: "Thanks for joining. To start, walk me through a project you're proud of and the part you personally owned.",
-  },
-  {
-    id: "s2",
-    role: "candidate",
-    text: "Sure. I led the migration of our checkout service off a monolith — I owned the rollout plan and the fallback path.",
-  },
-  {
-    id: "s3",
-    role: "interviewer",
-    text: "What was the riskiest part of that rollout, and how did you de-risk it?",
-  },
-];
 
 export interface LiveRoomProps {
   sessionId: string;
@@ -522,13 +505,182 @@ function TextInterviewSession({
   const [sending, setSending] = React.useState(false);
   const [finishing, setFinishing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [voiceEnabled, setVoiceEnabled] = React.useState(true);
+  const [speaking, setSpeaking] = React.useState(false);
   const questionStartedAtRef = React.useRef<string>(new Date().toISOString());
+  const lastSpokenIdRef = React.useRef<string | null>(null);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = React.useRef<string | null>(null);
+  const ttsAbortRef = React.useRef<AbortController | null>(null);
 
   const done = currentIdx >= questions.length;
   const currentQuestion = !done ? questions[currentIdx] : null;
 
+  const stopSpeaking = React.useCallback(() => {
+    if (ttsAbortRef.current) {
+      ttsAbortRef.current.abort();
+      ttsAbortRef.current = null;
+    }
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.src = "";
+      audioRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeaking(false);
+  }, []);
+
+  const speakBrowserFallback = React.useCallback(
+    (text: string) => {
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+        return;
+      }
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      const voices = synth.getVoices().filter((v) => /^en/i.test(v.lang));
+      const wantsFemale =
+        persona.id === "recruiter" || persona.id === "anime";
+      const femaleHint = /(samantha|ava|allison|susan|victoria|karen|moira|tessa|aria|jenny|emma|zira|female)/i;
+      const maleHint = /(daniel|oliver|alex|tom|aaron|andrew|brian|guy|david|male)/i;
+      const match = voices.find((v) =>
+        wantsFemale ? femaleHint.test(v.name) : maleHint.test(v.name),
+      );
+      const chosen = match ?? voices[0];
+      if (chosen) {
+        utterance.voice = chosen;
+        utterance.lang = chosen.lang;
+      }
+      // Keep neutral pitch & rate so browser voices never distort.
+      utterance.rate = 1.0;
+      utterance.pitch = 1.0;
+      utterance.onstart = () => setSpeaking(true);
+      utterance.onend = () => setSpeaking(false);
+      utterance.onerror = () => setSpeaking(false);
+      synth.speak(utterance);
+    },
+    [persona.id],
+  );
+
+  const speakText = React.useCallback(
+    async (text: string) => {
+      const clean = text.trim();
+      if (!clean || typeof window === "undefined") return;
+      stopSpeaking();
+      const controller = new AbortController();
+      ttsAbortRef.current = controller;
+
+      try {
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text: clean, persona_id: persona.id }),
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
+        const blob = await res.blob();
+        if (controller.signal.aborted) return;
+        const url = URL.createObjectURL(blob);
+        audioUrlRef.current = url;
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        audio.onplay = () => setSpeaking(true);
+        audio.onended = () => {
+          setSpeaking(false);
+          if (audioUrlRef.current === url) {
+            URL.revokeObjectURL(url);
+            audioUrlRef.current = null;
+          }
+          audioRef.current = null;
+        };
+        audio.onerror = () => {
+          setSpeaking(false);
+          if (audioUrlRef.current === url) {
+            URL.revokeObjectURL(url);
+            audioUrlRef.current = null;
+          }
+          audioRef.current = null;
+        };
+        await audio.play();
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        // Fallback only if neural TTS is unreachable or autoplay blocked.
+        if (err instanceof DOMException && err.name === "NotAllowedError") {
+          setSpeaking(false);
+          return;
+        }
+        speakBrowserFallback(clean);
+      }
+    },
+    [persona.id, stopSpeaking, speakBrowserFallback],
+  );
+
+  // Clean up TTS on unmount.
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.getVoices();
+    }
+    return () => stopSpeaking();
+  }, [stopSpeaking]);
+
+  // Automatically speak each new interviewer turn (reply + question).
+  // Uses a `lastTurn.id` ref that is reset if StrictMode/unmount aborts before
+  // playback begins, so dev-mode double-invoke never silences the first question.
+  React.useEffect(() => {
+    if (!voiceEnabled) return;
+    const lastTurn = turns[turns.length - 1];
+    if (!lastTurn || lastTurn.role !== "interviewer") return;
+    if (lastSpokenIdRef.current === lastTurn.id) return;
+
+    const prevTurn = turns[turns.length - 2];
+    const toSpeak =
+      prevTurn &&
+      prevTurn.role === "interviewer" &&
+      prevTurn.id.startsWith("r-") &&
+      lastTurn.id.startsWith("q-")
+        ? `${prevTurn.text} ${lastTurn.text}`
+        : lastTurn.text;
+
+    const turnId = lastTurn.id;
+    lastSpokenIdRef.current = turnId;
+    let started = false;
+    void speakText(toSpeak).then(() => {
+      started = true;
+    });
+    return () => {
+      if (!started && lastSpokenIdRef.current === turnId) {
+        lastSpokenIdRef.current = null;
+      }
+    };
+  }, [turns, voiceEnabled, speakText]);
+
+  function replayCurrentQuestion() {
+    if (currentQuestion) {
+      void speakText(pickLocalizedText(currentQuestion.text, primaryLang));
+    } else {
+      const lastInterviewer = [...turns]
+        .reverse()
+        .find((turn) => turn.role === "interviewer");
+      if (lastInterviewer) void speakText(lastInterviewer.text);
+    }
+  }
+
+  function toggleVoice() {
+    setVoiceEnabled((prev) => {
+      if (prev) stopSpeaking();
+      return !prev;
+    });
+  }
+
   async function sendText(text: string) {
     if (!currentQuestion || sending || finishing) return;
+    stopSpeaking();
     setError(null);
     setSending(true);
 
@@ -599,6 +751,7 @@ function TextInterviewSession({
 
   async function finishInterview() {
     if (finishing) return;
+    stopSpeaking();
     setError(null);
     setFinishing(true);
     try {
@@ -640,25 +793,68 @@ function TextInterviewSession({
   return (
     <Scaffold
       persona={persona}
-      stage={<StagePreview persona={persona} />}
+      stage={
+        <StagePreview
+          persona={persona}
+          state={sending ? "thinking" : speaking ? "speaking" : "listening"}
+        />
+      }
       transcript={<TranscriptPanel turns={turns} className="h-full" />}
       timer={<SessionTimer running={!done && !finishing} />}
       controls={
         <div className="flex flex-col items-center gap-2">
           <span className="font-mono text-[11px] tracking-[0.06em] text-muted">
-            {sending ? "Thinking…" : progressLabel}
+            {sending
+              ? "Thinking…"
+              : speaking
+                ? `${persona.name} is speaking…`
+                : progressLabel}
           </span>
-          <ControlBar
-            micEnabled={false}
-            onToggleMute={() => {}}
-            onEnd={() => void finishInterview()}
-            ending={finishing}
-          />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleVoice}
+              aria-pressed={voiceEnabled}
+              aria-label={
+                voiceEnabled ? "Mute interviewer voice" : "Enable interviewer voice"
+              }
+              title={voiceEnabled ? "Mute interviewer voice" : "Unmute interviewer voice"}
+              className={cn(
+                "inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-medium transition-colors",
+                voiceEnabled
+                  ? "border-line bg-paper text-ink hover:border-ink"
+                  : "border-accent/50 bg-accent-soft text-accent",
+              )}
+            >
+              {voiceEnabled ? (
+                <Volume2 className="h-4 w-4" aria-hidden />
+              ) : (
+                <VolumeX className="h-4 w-4" aria-hidden />
+              )}
+              {voiceEnabled ? "Voice on" : "Voice muted"}
+            </button>
+            <button
+              type="button"
+              onClick={replayCurrentQuestion}
+              disabled={!currentQuestion && turns.length === 0}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-paper px-3.5 text-[12px] font-medium text-ink transition-colors hover:border-ink disabled:opacity-40"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              Replay
+            </button>
+            <ControlBar
+              micEnabled={false}
+              onToggleMute={() => {}}
+              onEnd={() => void finishInterview()}
+              ending={finishing}
+            />
+          </div>
         </div>
       }
       textFallback={
         <TextFallback
           onSend={(text) => void sendText(text)}
+          onDictationStart={stopSpeaking}
           disabled={done || sending || finishing}
         />
       }
@@ -688,8 +884,8 @@ function TextInterviewSession({
             className="mx-auto mt-6 max-w-xl rounded-card border border-line bg-paper/70 px-4 py-3 text-center text-[13px] text-muted backdrop-blur-sm"
             role="status"
           >
-            Text interview mode — type your answers below. Click End anytime to
-            generate your scorecard.
+            Answer by voice (click the mic button) or type below. Click End
+            anytime to generate your scorecard.
           </div>
         )
       }
@@ -715,7 +911,7 @@ function PreviewSession({
     <Scaffold
       persona={persona}
       stage={<StagePreview persona={persona} />}
-      transcript={<TranscriptPanel turns={SAMPLE_TURNS} className="h-full" />}
+      transcript={<TranscriptPanel turns={[]} className="h-full" />}
       timer={<SessionTimer running={false} />}
       controls={
         <ControlBar
@@ -741,15 +937,18 @@ function PreviewSession({
             }
           />
         ) : (
-          <div
-            className={cn(
-              "mx-auto mt-6 max-w-xl rounded-card border border-line",
-              "bg-paper/70 px-4 py-3 text-center text-[13px] text-muted backdrop-blur-sm",
-            )}
-            role="status"
-          >
-            {t(messages, "interview.previewBody")}
-          </div>
+          <ErrorNotice
+            title="Session not ready"
+            message="This session doesn't have an active question plan yet. Upload your resume and job description in Setup to start a real mock interview."
+            action={
+              <Link
+                href="/setup"
+                className="rounded-full border border-accent bg-accent-soft px-4 py-2 text-[13px] font-medium text-accent no-underline transition-colors hover:bg-accent hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+              >
+                Go to Setup
+              </Link>
+            }
+          />
         )
       }
     />

@@ -11,6 +11,9 @@ lazy-imports the ``supabase`` SDK.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+import json
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from uuid import uuid4
 
@@ -54,11 +57,14 @@ class SessionRepository(Protocol):
 
     async def get_session_view(self, session_id: str) -> SessionView | None: ...
 
+    async def list_sessions(self, limit: int = 50) -> list[dict[str, Any]]: ...
+
 
 @dataclass
 class _SessionRow:
     id: str
     status: str = "prep"
+    created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     # Owning user (Supabase auth uid); None for the offline/dev path. Stamped so
     # the web report's RLS read (auth.uid() = user_id) can see the row.
     user_id: str | None = None
@@ -77,11 +83,98 @@ class _SessionRow:
     warnings: list[str] = field(default_factory=list)
 
 
-class MemoryRepository:
-    """In-memory repository. Status is tracked per row for test inspection."""
+def _summarize_row(row: _SessionRow) -> dict[str, Any]:
+    ctx = row.context or {}
+    company_obj = ctx.get("company") or {}
+    job_obj = ctx.get("job") or {}
+    cand_obj = ctx.get("candidate") or {}
+    plan_obj = ctx.get("plan") or {}
+    questions = plan_obj.get("questions") or []
+    answers = ctx.get("answers") or row.answers or []
+    scorecard = row.scorecard or {}
+    return {
+        "session_id": row.id,
+        "status": row.status,
+        "created_at": row.created_at,
+        "company": row.company or company_obj.get("name") or "",
+        "role": job_obj.get("role") or "",
+        "candidate_name": cand_obj.get("name") or "",
+        "question_count": len(questions),
+        "answered_count": len(answers),
+        "overall_score": scorecard.get("overall"),
+    }
 
-    def __init__(self) -> None:
+
+class MemoryRepository:
+    """In-memory repository with optional JSON file persistence for local dev."""
+
+    def __init__(self, persist_path: Path | None = None) -> None:
         self._rows: dict[str, _SessionRow] = {}
+        self._persist_path = persist_path
+        if self._persist_path is not None:
+            self._load_from_disk()
+
+    def _load_from_disk(self) -> None:
+        if not self._persist_path or not self._persist_path.exists():
+            return
+        try:
+            raw = json.loads(self._persist_path.read_text(encoding="utf-8"))
+            if not isinstance(raw, list):
+                return
+            for item in raw:
+                if not isinstance(item, dict) or not item.get("id"):
+                    continue
+                row = _SessionRow(
+                    id=item["id"],
+                    status=item.get("status", "prep"),
+                    created_at=item.get("created_at") or datetime.now(timezone.utc).isoformat(),
+                    user_id=item.get("user_id"),
+                    company=item.get("company"),
+                    cv_url=item.get("cv_url"),
+                    jd_text=item.get("jd_text"),
+                    language_mode=item.get("language_mode") or {"primary": "en", "mixed": False},
+                    context=item.get("context"),
+                    scorecard=item.get("scorecard"),
+                    transcript=item.get("transcript"),
+                    coach_transcript=item.get("coach_transcript"),
+                    answers=item.get("answers") or [],
+                    progress=item.get("progress") or [],
+                    warnings=item.get("warnings") or [],
+                )
+                self._rows[row.id] = row
+        except Exception as exc:  # noqa: BLE001 - best-effort local cache load
+            log.warning("Could not load sessions cache (%s)", exc)
+
+    def _save_to_disk(self) -> None:
+        if not self._persist_path:
+            return
+        try:
+            self._persist_path.parent.mkdir(parents=True, exist_ok=True)
+            data = [
+                {
+                    "id": r.id,
+                    "status": r.status,
+                    "created_at": r.created_at,
+                    "user_id": r.user_id,
+                    "company": r.company,
+                    "cv_url": r.cv_url,
+                    "jd_text": r.jd_text,
+                    "language_mode": r.language_mode,
+                    "context": r.context,
+                    "scorecard": r.scorecard,
+                    "transcript": r.transcript,
+                    "coach_transcript": r.coach_transcript,
+                    "answers": r.answers,
+                    "progress": r.progress,
+                    "warnings": r.warnings,
+                }
+                for r in self._rows.values()
+            ]
+            tmp = self._persist_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(self._persist_path)
+        except Exception as exc:  # noqa: BLE001 - best-effort local cache write
+            log.warning("Could not persist sessions cache (%s)", exc)
 
     async def create_session(self, req: PrepRequest) -> str:
         session_id = _new_session_id()
@@ -94,11 +187,13 @@ class MemoryRepository:
             jd_text=req.jd_text,
             language_mode=req.language_mode.model_dump(),
         )
+        self._save_to_disk()
         return session_id
 
     async def save_context(self, session_id: str, ctx: InterviewContext) -> None:
         row = self._require(session_id)
         row.context = ctx.model_dump()
+        self._save_to_disk()
 
     async def load_context(self, session_id: str) -> InterviewContext | None:
         row = self._rows.get(session_id)
@@ -108,6 +203,7 @@ class MemoryRepository:
 
     async def update_status(self, session_id: str, status: str) -> None:
         self._require(session_id).status = status
+        self._save_to_disk()
 
     async def append_answer(self, session_id: str, a: AnswerRecord) -> None:
         row = self._require(session_id)
@@ -118,26 +214,43 @@ class MemoryRepository:
             ctx = InterviewContext.model_validate(row.context)
             ctx.answers.append(a)
             row.context = ctx.model_dump()
+        self._save_to_disk()
 
     async def save_scorecard(self, session_id: str, sc: ScoreCard) -> None:
         self._require(session_id).scorecard = sc.model_dump()
+        self._save_to_disk()
 
     async def save_transcript(self, session_id: str, turns: list[dict]) -> None:
         self._require(session_id).transcript = list(turns)
+        self._save_to_disk()
 
     async def save_coach_transcript(self, session_id: str, turns: list[dict]) -> None:
         self._require(session_id).coach_transcript = list(turns)
+        self._save_to_disk()
 
     async def mark_progress(self, session_id: str, step: str) -> None:
         row = self._require(session_id)
         if step not in row.progress:
             row.progress.append(step)
+            self._save_to_disk()
 
     async def add_warnings(self, session_id: str, warnings: list[str]) -> None:
         row = self._require(session_id)
+        changed = False
         for w in warnings:
             if w not in row.warnings:
                 row.warnings.append(w)
+                changed = True
+        if changed:
+            self._save_to_disk()
+
+    async def list_sessions(self, limit: int = 50) -> list[dict[str, Any]]:
+        rows = sorted(
+            self._rows.values(),
+            key=lambda r: r.created_at,
+            reverse=True,
+        )[:limit]
+        return [_summarize_row(r) for r in rows]
 
     async def get_session_view(self, session_id: str) -> SessionView | None:
         row = self._rows.get(session_id)
@@ -305,12 +418,47 @@ class SupabaseRepository:
             scorecard=scorecard,
         )
 
+    async def list_sessions(self, limit: int = 50) -> list[dict[str, Any]]:
+        def _build() -> Any:
+            return (
+                self._table()
+                .select("id,status,created_at,company,context,scorecard")
+                .order("created_at", desc=True)
+                .limit(limit)
+                .execute()
+            )
+
+        resp = await self._exec(_build)
+        rows = getattr(resp, "data", None) or []
+        out: list[dict[str, Any]] = []
+        for row in rows:
+            ctx = row.get("context") or {}
+            company_obj = ctx.get("company") or {}
+            job_obj = ctx.get("job") or {}
+            cand_obj = ctx.get("candidate") or {}
+            plan_obj = ctx.get("plan") or {}
+            scorecard = row.get("scorecard") or {}
+            out.append(
+                {
+                    "session_id": row["id"],
+                    "status": row.get("status", "prep"),
+                    "created_at": row.get("created_at") or "",
+                    "company": row.get("company") or company_obj.get("name") or "",
+                    "role": job_obj.get("role") or "",
+                    "candidate_name": cand_obj.get("name") or "",
+                    "question_count": len(plan_obj.get("questions") or []),
+                    "answered_count": len(ctx.get("answers") or []),
+                    "overall_score": scorecard.get("overall"),
+                }
+            )
+        return out
+
     async def _update(self, session_id: str, values: dict[str, Any]) -> None:
         await self._exec(lambda: self._table().update(values).eq("id", session_id).execute())
 
 
-# Module-wide singleton so MemoryRepository state survives across build_deps() calls.
-_MEMORY_REPO = MemoryRepository()
+# Module-wide singleton so local sessions survive across restarts & build_deps() calls.
+_MEMORY_REPO = MemoryRepository(persist_path=Path(".deepinterview/sessions.json"))
 
 
 def get_repository(settings: Settings) -> SessionRepository:

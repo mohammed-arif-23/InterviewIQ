@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { UploadCloud, FileText, X } from "lucide-react";
+import { UploadCloud, FileText, X, CheckCircle2 } from "lucide-react";
 import {
   LANGUAGES,
   type Language,
@@ -53,33 +53,6 @@ const SAVED_CV_KEY = "interviewiq.saved_cv";
 // data-URL fallback (base64 is ~+33%) under the Next server-action body limit.
 const MAX_CV_BYTES = 10 * 1024 * 1024;
 
-// One-click sample inputs for fast testing / demos. Each is a matched CV + JD +
-// company so the prep pipeline gets a coherent pair. Pure UX sugar — clicking a
-// sample just fills the form fields; nothing is submitted.
-const SAMPLES = [
-  {
-    id: "backend",
-    label: "Backend Engineer · Stripe",
-    company: "Stripe",
-    cv: "Jordan Rivera — Senior Backend Engineer. 7 years building high-throughput payment and API platforms. Led a ledger service at 5k req/s; cut p99 latency 40% with async batching; owned idempotency and reconciliation. Skills: Python, Go, PostgreSQL, Kafka, gRPC, Kubernetes, distributed systems.",
-    jd: "Senior Backend Engineer to build payment APIs at scale. Own services in Python/Go, design event-driven systems with Kafka, and ensure reliability, idempotency, and low p99 latency on PostgreSQL. Strong distributed-systems background required.",
-  },
-  {
-    id: "frontend",
-    label: "Frontend Engineer · Vercel",
-    company: "Vercel",
-    cv: "Sam Chen — Senior Frontend Engineer. 6 years shipping performant React/Next.js apps. Built a design system used across 30+ surfaces; improved LCP 35% with streaming SSR and image optimization. Skills: TypeScript, React, Next.js, Tailwind, accessibility, Core Web Vitals.",
-    jd: "Senior Frontend Engineer to build fast, delightful web experiences with Next.js and React. Own component architecture, Core Web Vitals, accessibility, and design-system work. Deep TypeScript and modern rendering (SSR/streaming) experience expected.",
-  },
-  {
-    id: "ml",
-    label: "ML Engineer · OpenAI",
-    company: "OpenAI",
-    cv: "Priya Nair — Machine Learning Engineer. 5 years in production ML: built feature pipelines and model serving for ranking at scale; owned offline/online evaluation and safe rollback. Skills: Python, PyTorch, Ray, feature stores, evaluation, MLOps, monitoring.",
-    jd: "Machine Learning Engineer to build and ship production ML systems: data pipelines, training, evaluation, and low-latency serving. You will own offline/online metrics, monitoring, and safe rollouts. Strong Python + PyTorch and MLOps experience required.",
-  },
-] as const;
-
 export function SetupForm({ r2Configured }: { r2Configured: boolean }) {
   const router = useRouter();
   const messages = useMessages();
@@ -88,6 +61,9 @@ export function SetupForm({ r2Configured }: { r2Configured: boolean }) {
   const [file, setFile] = useState<File | null>(null);
   const [cvText, setCvText] = useState("");
   const [cvSaved, setCvSaved] = useState(false);
+  const [extracting, setExtracting] = useState(false);
+  const [extractNotice, setExtractNotice] = useState<string | null>(null);
+  const [extractError, setExtractError] = useState<string | null>(null);
   const [jdText, setJdText] = useState("");
   const [company, setCompany] = useState("");
   const [primary, setPrimary] = useState<Language>("en");
@@ -163,27 +139,99 @@ export function SetupForm({ r2Configured }: { r2Configured: boolean }) {
       : jdLen < MIN_JD_CHARS
         ? `Paste the full posting — this looks too short (at least ${MIN_JD_CHARS} characters).`
         : null;
-  const canSubmit = !cvError && !jdError && !submitting;
+  const canSubmit = !cvError && !jdError && !submitting && !extracting;
 
-  // Fill the form with a matched sample (testing / demo). Clears any chosen file
-  // so the pasted sample CV text is what gets submitted.
-  function loadSample(s: (typeof SAMPLES)[number]) {
-    setFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    setCvText(s.cv);
-    setJdText(s.jd);
-    setCompany(s.company);
-    setCvTouched(false);
-    setJdTouched(false);
-    setError(null);
-  }
+  const handleFileSelect = useCallback(
+    async (selected: File | null) => {
+      setExtractNotice(null);
+      setExtractError(null);
+      setFile(selected);
+      if (!selected) return;
+      if (selected.size > MAX_CV_BYTES) {
+        setExtractError(
+          `That file is too large (max ${Math.floor(MAX_CV_BYTES / (1024 * 1024))} MB). Upload a smaller file or paste the text.`,
+        );
+        return;
+      }
 
-  const onDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setDragging(false);
-    const dropped = e.dataTransfer.files?.[0];
-    if (dropped) setFile(dropped);
-  }, []);
+      setExtracting(true);
+      try {
+        // Plain text / markdown can be read directly in the browser.
+        if (
+          selected.type === "text/plain" ||
+          selected.type === "text/markdown" ||
+          /\.(txt|md)$/i.test(selected.name)
+        ) {
+          const text = (await selected.text()).trim();
+          if (text) {
+            updateCvText(text);
+            setExtractNotice(
+              `Extracted ${text.length.toLocaleString()} characters from ${selected.name}. Review below before adding the JD.`,
+            );
+          } else {
+            setExtractError("That file appears to be empty.");
+          }
+          return;
+        }
+
+        // PDF / DOCX: send raw bytes as data URL to the server extractor.
+        const dataUrl = await fileToDataUrl(selected);
+        const res = await fetch("/api/cv/extract", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ cv_url: dataUrl }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          text?: string;
+          warnings?: string[];
+          error?: string;
+          detail?: string;
+        };
+        if (!res.ok) {
+          throw new Error(
+            data.detail ||
+              data.error ||
+              "Could not extract text from that file.",
+          );
+        }
+        const extracted = (data.text ?? "").trim();
+        if (extracted) {
+          updateCvText(extracted);
+          setExtractNotice(
+            `Extracted ${extracted.length.toLocaleString()} characters from ${selected.name}. Review or edit below, then add the job description.`,
+          );
+          if (data.warnings?.length) {
+            setExtractError(data.warnings.join(" "));
+          }
+        } else {
+          setExtractError(
+            data.warnings?.[0] ||
+              "No readable text was found in that PDF/DOCX. Try pasting your resume text below.",
+          );
+        }
+      } catch (err) {
+        setExtractError(
+          err instanceof Error
+            ? err.message
+            : "Could not extract text from that file. You can paste your resume text below.",
+        );
+      } finally {
+        setExtracting(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const onDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      setDragging(false);
+      const dropped = e.dataTransfer.files?.[0] ?? null;
+      void handleFileSelect(dropped);
+    },
+    [handleFileSelect],
+  );
 
   /**
    * Read a file as a base64 `data:` URL of its RAW bytes (no R2 configured).
@@ -359,35 +407,15 @@ export function SetupForm({ r2Configured }: { r2Configured: boolean }) {
         <p className="mt-2 text-ink-soft">{t(messages, "setup.subtitle")}</p>
       </div>
 
-      {/* Quick demo: one-click sample CV + JD + company for fast testing */}
-      <Card className="border-dashed">
-        <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-[13px] font-medium text-ink">Quick demo</p>
-            <p className="text-[12px] text-muted">
-              Load a matched sample CV + job description to try it fast.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {SAMPLES.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => loadSample(s)}
-                className="rounded-[10px] border border-line px-3 py-1.5 text-[12px] text-ink-soft transition-colors hover:border-ink"
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* CV */}
+      {/* Step 1: Resume / CV */}
       <Card>
         <CardHeader>
-          <CardTitle>{t(messages, "setup.cvLabel")}</CardTitle>
-          <CardDescription>{t(messages, "setup.cvHint")}</CardDescription>
+          <CardTitle>1. {t(messages, "setup.cvLabel")}</CardTitle>
+          <CardDescription>
+            Upload a PDF/DOCX/TXT or paste your resume content. We extract the
+            text immediately so you can verify it before adding the job
+            description.
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4 pb-6">
           <div
@@ -443,11 +471,35 @@ export function SetupForm({ r2Configured }: { r2Configured: boolean }) {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
               className="hidden"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => void handleFileSelect(e.target.files?.[0] ?? null)}
             />
           </div>
+
+          {extracting && (
+            <div
+              className="flex items-center gap-2 rounded-[10px] border border-line bg-paper px-3 py-2 text-[13px] text-ink-soft"
+              role="status"
+            >
+              <Spinner className="h-4 w-4" />
+              Extracting text from {file?.name ?? "your resume"}…
+            </div>
+          )}
+          {extractNotice && !extracting && (
+            <div
+              className="flex items-center gap-2 rounded-[10px] border border-ok/40 bg-paper px-3 py-2 text-[13px] text-ok"
+              role="status"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+              <span>{extractNotice}</span>
+            </div>
+          )}
+          {extractError && !extracting && (
+            <p className="text-[13px] text-accent" role="alert">
+              {extractError}
+            </p>
+          )}
 
           <div>
             <div className="mb-1 flex items-center justify-between gap-2">
@@ -485,10 +537,10 @@ export function SetupForm({ r2Configured }: { r2Configured: boolean }) {
         </CardContent>
       </Card>
 
-      {/* JD */}
+      {/* Step 2: JD */}
       <Card>
         <CardHeader>
-          <CardTitle>{t(messages, "setup.jdLabel")}</CardTitle>
+          <CardTitle>2. {t(messages, "setup.jdLabel")}</CardTitle>
           <CardDescription>{t(messages, "setup.jdHint")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-2 pb-6">

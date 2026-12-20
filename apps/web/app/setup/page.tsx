@@ -27,9 +27,17 @@ export default async function SetupPage() {
   return (
     <main className="mx-auto max-w-[720px] px-6 py-12">
       <header className="flex items-center justify-between">
-        <Link href="/" className="no-underline">
-          <Eyebrow>Interview IQ</Eyebrow>
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link href="/" className="no-underline">
+            <Eyebrow>Interview IQ</Eyebrow>
+          </Link>
+          <Link
+            href="/"
+            className="text-[13px] text-muted no-underline transition-colors hover:text-ink"
+          >
+            ← Home
+          </Link>
+        </div>
         <div className="flex items-center gap-3">
           <LanguageToggle />
           {user && (

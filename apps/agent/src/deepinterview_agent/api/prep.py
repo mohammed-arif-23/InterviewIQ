@@ -9,9 +9,11 @@ task runs to completion before the response is returned.)
 from __future__ import annotations
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..core.deps import build_deps
 from ..prep import run_prep_for_session
+from ..prep.cv_extract import extract_cv_text
 from ..shared_models import PrepRequest, PrepResponse
 
 router = APIRouter()
@@ -21,8 +23,30 @@ router = APIRouter()
 # JSON Schemas stay in TS<->Pydantic parity. cv_url is generous because the
 # offline path sends the whole CV as pasted text / a data: URL in this field.
 _MAX_CV_URL_LEN = 2_000_000  # ~1.5MB data-URL CV
+_MAX_CV_EXTRACT_LEN = 14_000_000  # ~10MB PDF base64-encoded as data URL
 _MAX_JD_LEN = 200_000
 _MAX_COMPANY_LEN = 500
+
+
+class CvExtractRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    cv_url: str = Field(min_length=1)
+
+
+class CvExtractResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str
+    warnings: list[str] = Field(default_factory=list)
+
+
+@router.post("/api/cv/extract", response_model=CvExtractResponse)
+async def cv_extract(req: CvExtractRequest) -> CvExtractResponse:
+    """Extract plain text from an uploaded CV (data URL) or pasted text."""
+    if len(req.cv_url) > _MAX_CV_EXTRACT_LEN:
+        raise HTTPException(status_code=413, detail="CV file is too large (max ~10 MB)")
+    deps = build_deps()
+    text, warnings = await extract_cv_text(req.cv_url, deps)
+    return CvExtractResponse(text=text, warnings=warnings)
 
 
 @router.post("/api/prep", response_model=PrepResponse)

@@ -97,6 +97,7 @@ const STAGE_KEYFRAMES = `
 export function AvatarStage({ persona, state, className }: AvatarStageProps) {
   const [idleStatus, setIdleStatus] = React.useState<LayerStatus>("loading");
   const [speakStatus, setSpeakStatus] = React.useState<LayerStatus>("loading");
+  const [posterOk, setPosterOk] = React.useState(true);
 
   const speaking = state === "speaking";
   // Everything that isn't `speaking` (idle / listening / thinking) shows idle.
@@ -121,7 +122,7 @@ export function AvatarStage({ persona, state, className }: AvatarStageProps) {
     >
       <style>{STAGE_KEYFRAMES}</style>
 
-      {/* Fallback stage — rendered by default; video layers cover it once ready. */}
+      {/* Fallback stage — shows cartoon portrait when videos are unavailable. */}
       <div
         aria-hidden="true"
         className={cn(
@@ -130,22 +131,49 @@ export function AvatarStage({ persona, state, className }: AvatarStageProps) {
         )}
         style={{ background: look.gradient }}
       >
-        {/* Soft accent glow + breathing orb behind the name. */}
-        <div className="absolute inset-0" style={{ background: look.glow }} />
-        <div
-          className="di-avatar-pulse absolute left-1/2 top-[34%] h-40 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl"
-          data-speaking={speaking}
-          style={{ backgroundColor: look.accent, opacity: 0.5 }}
-        />
-
-        {/* Persona identity. Sits above the bottom audio visualizer (h-20 in
-            voice-stage), so pad clear of that 5rem band to avoid overlap. */}
-        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-1 px-5 pb-24 text-center">
-          <span className="serif text-2xl text-ink">{persona.name}</span>
-          <span className="max-w-[26ch] text-xs leading-snug text-muted">
-            {persona.style}
-          </span>
-        </div>
+        {posterOk ? (
+          <>
+            <img
+              src={persona.poster_url}
+              alt={persona.name}
+              onError={() => setPosterOk(false)}
+              className={cn(
+                "h-full w-full object-cover object-top transition-transform duration-500",
+                speaking && "scale-[1.03]",
+              )}
+            />
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-36"
+              style={{
+                background:
+                  "linear-gradient(to top, rgba(20,20,24,0.72) 0%, rgba(20,20,24,0.28) 55%, transparent 100%)",
+              }}
+            />
+            <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-0.5 px-5 pb-6 text-center">
+              <span className="serif text-2xl text-white drop-shadow-sm">
+                {persona.name}
+              </span>
+              <span className="max-w-[28ch] text-xs leading-snug text-white/85">
+                {persona.style}
+              </span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="absolute inset-0" style={{ background: look.glow }} />
+            <div
+              className="di-avatar-pulse absolute left-1/2 top-[34%] h-40 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl"
+              data-speaking={speaking}
+              style={{ backgroundColor: look.accent, opacity: 0.5 }}
+            />
+            <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-1 px-5 pb-24 text-center">
+              <span className="serif text-2xl text-ink">{persona.name}</span>
+              <span className="max-w-[26ch] text-xs leading-snug text-muted">
+                {persona.style}
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Idle layer — visible for idle/listening/thinking. */}

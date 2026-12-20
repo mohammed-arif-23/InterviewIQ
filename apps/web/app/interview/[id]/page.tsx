@@ -87,7 +87,7 @@ export default async function InterviewPage({
   let initialSession: SessionView | null = null;
   let previewReason: "unconfigured" | "ended" = "unconfigured";
 
-  const JOINABLE = new Set(["prep", "ready"]);
+  const JOINABLE = new Set(["prep", "ready", "no_answers"]);
 
   if (isLiveKitConfigured()) {
     // The session id IS the capability: verify it exists with the agent before
