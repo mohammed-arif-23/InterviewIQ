@@ -1,3 +1,5 @@
+[Interview IQ](../README.md) · Developer documentation
+
 # Supabase — Interview IQ
 
 This directory holds the database schema for Interview IQ. Postgres + Auth +
@@ -85,3 +87,7 @@ SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
 
 With both present, `get_repository()` returns the `SupabaseRepository`; otherwise
 it falls back to the process-local `MemoryRepository`.
+
+---
+
+Interview IQ is adapted from [DeepInterview](https://github.com/ngoanpv/DeepInterview) by Pham Van Ngoan and contributors.

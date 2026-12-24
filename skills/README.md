@@ -1,3 +1,5 @@
+[Interview IQ](../README.md) · Developer documentation
+
 # skills/ — Company playbooks + rubrics
 
 Versioned, git-tracked **company interview playbooks** and **scoring rubrics**, stored as
@@ -67,3 +69,7 @@ Before opening a PR, validate your pack and read the content policy
 ```bash
 pnpm interview-iq skills lint   # after `pnpm build`; see CONTRIBUTING.md §6
 ```
+
+---
+
+Interview IQ is adapted from [DeepInterview](https://github.com/ngoanpv/DeepInterview) by Pham Van Ngoan and contributors.

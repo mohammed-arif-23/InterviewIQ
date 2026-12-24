@@ -1,3 +1,5 @@
+[Interview IQ](../../README.md) · Developer documentation
+
 # Veo 3.1 avatar render — reference implementation (WP-9)
 
 > **One way, not the way.** Avatar packs can be produced with any generator —
@@ -105,3 +107,7 @@ replacing the placeholder `/avatars/<id>-<kind>.mp4` paths (and the
 `poster_url`, if you also upload a first-frame JPG). No component changes are
 needed — `<AvatarStage>` swaps from its fallback stage to the real videos as
 soon as the URLs resolve.
+
+---
+
+Interview IQ is adapted from [DeepInterview](https://github.com/ngoanpv/DeepInterview) by Pham Van Ngoan and contributors.

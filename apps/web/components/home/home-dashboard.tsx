@@ -213,13 +213,25 @@ export function HomeDashboard({
         </Link>
       </header>
 
+      <section className="mt-8 rounded-2xl bg-[#214d40] p-6 text-white sm:p-8">
+        <p className="text-xs font-semibold uppercase tracking-widest text-[#deefb7]">Practice studio</p>
+        <h2 className="serif mt-3 text-3xl">What did you personally build?</h2>
+        <p className="mt-3 max-w-xl text-sm leading-6 text-white/90">
+          Try two questions about a fictional student project. Check your transcript,
+          get feedback on four criteria and compare a revised answer with your first attempt.
+        </p>
+        <a href="/classroom/index.html" className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#deefb7] px-5 py-3 text-sm font-semibold text-[#193d31]">
+          Open practice studio <ArrowRight className="h-4 w-4" aria-hidden />
+        </a>
+      </section>
+
       {/* My saved details */}
       <Card className="mt-8">
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div>
             <CardTitle className="flex items-center gap-2">
               <FileText className="h-4 w-4 text-accent" aria-hidden />
-              My details saved
+              Saved résumé
             </CardTitle>
             <CardDescription>
               Your résumé is stored locally so you only paste a new job

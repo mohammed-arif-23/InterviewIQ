@@ -1,3 +1,5 @@
+[Interview IQ](../README.md) · Developer documentation
+
 # tests/
 
 Cross-cutting / end-to-end tests that span multiple packages (e.g. web ⇄ agent contract
@@ -9,3 +11,7 @@ round-trips, full-stack smoke tests). Per-package unit tests live with their pac
 - `services/lightrag` (pytest — naive RAG backend)
 
 Populated as the stack comes online.
+
+---
+
+Interview IQ is adapted from [DeepInterview](https://github.com/ngoanpv/DeepInterview) by Pham Van Ngoan and contributors.

@@ -1,3 +1,5 @@
+[Interview IQ](../../README.md) · Developer documentation
+
 # skills/_review/ — un-promoted skill drafts (WP-10)
 
 This directory is the **review queue**. The post-interview distiller
@@ -11,3 +13,7 @@ PII again as a safety net, and writes the result into the live `skills/` root.
 Drafts here are scratch and may contain machine-extracted text. PII is scrubbed
 at propose time, but treat this queue as transient: do **not** commit real
 candidate drafts. Only `.gitkeep` and this README are meant to live in git.
+
+---
+
+Interview IQ is adapted from [DeepInterview](https://github.com/ngoanpv/DeepInterview) by Pham Van Ngoan and contributors.

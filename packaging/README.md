@@ -1,3 +1,5 @@
+[Interview IQ](../README.md) · Developer documentation
+
 # packaging/
 
 Distribution packaging for the `deepinterview` CLI.
@@ -8,3 +10,7 @@ Distribution packaging for the `deepinterview` CLI.
   the npm registry is deferred to a later WP.
 - **pip** — a thin Python wrapper so `pipx run deepinterview` works for agent-only
   self-hosters. Deferred to a later WP.
+
+---
+
+Interview IQ is adapted from [DeepInterview](https://github.com/ngoanpv/DeepInterview) by Pham Van Ngoan and contributors.

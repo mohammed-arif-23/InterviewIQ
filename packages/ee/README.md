@@ -1,3 +1,5 @@
+[Interview IQ](../../README.md) · Developer documentation
+
 # @deepinterview/ee
 
 The **open-core extension seam**. This OSS package ships inert defaults
@@ -16,3 +18,7 @@ Rules for evolving the seam (upstream-first):
 2. OSS code may import this package unconditionally and must behave identically
    with the defaults.
 3. Real (non-default) functionality never lands in this stub.
+
+---
+
+Interview IQ is adapted from [DeepInterview](https://github.com/ngoanpv/DeepInterview) by Pham Van Ngoan and contributors.

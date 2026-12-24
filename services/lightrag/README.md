@@ -1,3 +1,5 @@
+[Interview IQ](../../README.md) · Developer documentation
+
 # services/lightrag — Knowledge sidecar (WP-8)
 
 The Interview IQ **knowledge service** that powers the Prep Coach. It keeps one
@@ -89,3 +91,7 @@ uv run python -m lightrag_service.app   # serve on :9621 (env LIGHTRAG_PORT)
 docker build -t deepinterview-lightrag services/lightrag
 docker run -p 9621:9621 deepinterview-lightrag   # NaiveRAG backend
 ```
+
+---
+
+Interview IQ is adapted from [DeepInterview](https://github.com/ngoanpv/DeepInterview) by Pham Van Ngoan and contributors.

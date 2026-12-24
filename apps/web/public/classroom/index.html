@@ -1,5 +1,53 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="mark.svg" type="image/svg+xml"><title>Interview IQ · Mock Interview</title><link rel="stylesheet" href="style.css"></head>
-<body><header><b><img class="brand" src="mark.svg" alt="" width="38" height="38"> Interview IQ</b><button id="clear">Clear session</button></header>
-<main><aside><small>INTERVIEW IQ</small><h1>Practice with <br>your real résumé.</h1><p>Paste or upload your résumé, add the job description, and run a tailored mock interview.</p><ol id="steps"><li>Résumé</li><li>Job description</li><li>Mock interview</li><li>Review &amp; retry</li></ol></aside>
-<section><div id="stage" aria-live="polite"></div><details><summary>Privacy &amp; voice services</summary><p>Uploaded PDF/DOCX files are sent to the local extraction endpoint (`/api/cv/extract`) only to read your résumé text. Typing works without microphone access.</p><p>Dictation uses your browser’s speech recognition provider with continuous listening so brief pauses do not stop recording. Click Finish dictation when you are done.</p></details></section></main><script type="module" src="studio.mjs"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <title>Interview IQ · Practice studio</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <b
+        ><img class="brand" src="mark.svg" alt="" width="38" height="38" />
+        Interview IQ</b
+      ><button id="clear">Clear session</button>
+    </header>
+    <main>
+      <aside>
+        <small>PRACTICE STUDIO</small>
+        <h1>Make your answer specific.</h1>
+        <p>
+          Practise with a fictional project or your own résumé. Review the
+          transcript, see what’s missing and try one answer again.
+        </p>
+        <ol id="steps">
+          <li>Résumé</li>
+          <li>Job description</li>
+          <li>Mock interview</li>
+          <li>Review &amp; retry</li>
+        </ol>
+      </aside>
+      <section>
+        <div id="stage" aria-live="polite"></div>
+        <details>
+          <summary>Privacy &amp; voice services</summary>
+          <p>
+            The sample, pasted text and TXT or Markdown files stay in this tab
+            during typed practice. PDF and DOCX uploads go through
+            <code>/api/cv/extract</code> to the configured agent service and
+            require the full app.
+          </p>
+          <p>
+            Dictation may send audio to your browser’s speech provider. You can
+            type instead. Playback uses a device-local English voice when
+            available. Clear session resets this tab. It cannot erase data
+            already sent to a provider.
+          </p>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="studio.mjs"></script>
+  </body>
+</html>
